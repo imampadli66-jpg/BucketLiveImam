@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi pada EduBucket Cloud.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID pengguna dari Firebase Authentication.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama lengkap pengguna.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email pengguna.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["mahasiswa", "dosen", "staf"],
+          "description": "Peran akademik pengguna."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pendaftaran akun."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan profil terakhir."
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Bucket": {
+      "title": "Bucket",
+      "description": "Wadah penyimpanan utama (bucket) untuk mengelompokkan dokumen akademik institusi pendidikan.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nama unik bucket dengan format huruf kecil, angka, dan tanda hubung (contoh: bucket-akademik).",
+          "minLength": 3,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9\\-]{1,61}[a-z0-9]$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Fungsi atau deskripsi singkat isi bucket.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Jumlah total file di dalam bucket."
+        },
+        "totalSizeBytes": {
+          "type": "integer",
+          "description": "Total ukuran seluruh file di dalam bucket dalam byte."
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Menandai apakah bucket termasuk 5 bucket bawaan institusi."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID pembuat bucket.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan bucket (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir metadata bucket (server timestamp)."
+        }
+      },
+      "required": ["name", "description", "itemCount", "totalSizeBytes", "isDefault", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Folder terstruktur di dalam sebuah bucket untuk mengorganisasi dokumen akademik.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nama folder.",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\- ]{1,80}$"
+        },
+        "bucketId": {
+          "type": "string",
+          "description": "ID dokumen bucket induk.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "parentFolderId": {
+          "type": "string",
+          "description": "ID folder induk (string kosong jika berada di root bucket).",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "path": {
+          "type": "string",
+          "description": "Jalur lengkap folder di dalam bucket (contoh: /Data Mahasiswa).",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID pembuat folder.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan folder (server timestamp)."
+        }
+      },
+      "required": ["name", "bucketId", "parentFolderId", "path", "createdByUid", "createdAt"]
+    },
+    "AcademicFile": {
+      "title": "AcademicFile",
+      "description": "Metadata dokumen akademik yang file fisiknya tersimpan di Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nama asli file yang diunggah.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "nameLower": {
+          "type": "string",
+          "description": "Nama file huruf kecil untuk pencarian cepat.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "bucketId": {
+          "type": "string",
+          "description": "ID dokumen bucket tempat file berada.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "bucketName": {
+          "type": "string",
+          "description": "Nama bucket untuk ditampilkan pada hasil pencarian global.",
+          "minLength": 3,
+          "maxLength": 63
+        },
+        "folderId": {
+          "type": "string",
+          "description": "ID dokumen folder tempat file berada (kosong jika di root bucket).",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "folderPath": {
+          "type": "string",
+          "description": "Jalur folder lokasi file (contoh: / atau /Data Mahasiswa).",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Ukuran file dalam byte (maksimal 25 MB / 26214400 byte)."
+        },
+        "extension": {
+          "type": "string",
+          "enum": ["pdf", "docx", "xlsx", "jpg"],
+          "description": "Ekstensi file yang diizinkan."
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": [
+            "application/pdf",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "image/jpeg"
+          ],
+          "description": "Tipe MIME resmi dokumen."
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Jalur objek pada Firebase Storage.",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "URL unduh file dari Firebase Storage.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "storageProvider": {
+          "type": "string",
+          "enum": ["firebase-storage", "inline-sample"],
+          "description": "Penanda sumber berkas (Firebase Storage atau fallback jika Storage belum aktif)."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID pengunggah dokumen.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uploadedByName": {
+          "type": "string",
+          "description": "Nama pengunggah dokumen.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu unggah file (server timestamp)."
+        }
+      },
+      "required": [
+        "name",
+        "nameLower",
+        "bucketId",
+        "bucketName",
+        "folderId",
+        "folderPath",
+        "sizeBytes",
+        "extension",
+        "mimeType",
+        "storagePath",
+        "downloadUrl",
+        "storageProvider",
+        "createdByUid",
+        "uploadedByName",
+        "uploadedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna terautentikasi (diisolasi per UID pemilik)."
+    },
+    "/buckets/{bucketId}": {
+      "schema": { "$ref": "#/entities/Bucket" },
+      "description": "Koleksi bucket penyimpanan dokumen akademik."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Koleksi folder terstruktur yang terhubung ke bucketId."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/AcademicFile" },
+      "description": "Koleksi metadata file akademik yang tersimpan di Firebase Storage."
+    }
+  }
+}

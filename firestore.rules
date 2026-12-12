@@ -1,0 +1,196 @@
+rules_version = '2';
+
+// Aturan Keamanan Firestore — EduBucket Cloud (Mode Terautentikasi)
+// Seluruh operasi baca dan tulis mewajibkan autentikasi Firebase (`request.auth != null`)
+// dengan validasi skema ketat, isolasi PII pada koleksi /users/{userId}, batas ukuran file,
+// serta integritas relasional bucket-folder-file.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBucketName(name) {
+      return name is string && name.size() >= 3 && name.size() <= 63 && name.matches('^[a-z0-9][a-z0-9\\-]{1,61}[a-z0-9]$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['mahasiswa', 'dosen', 'staf']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBucket(data) {
+      return data.keys().hasAll(['name', 'description', 'itemCount', 'totalSizeBytes', 'isDefault', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'itemCount', 'totalSizeBytes', 'isDefault', 'createdByUid', 'createdAt', 'updatedAt'])
+        && isValidBucketName(data.name)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 200
+        && data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 1000000
+        && data.totalSizeBytes is int && data.totalSizeBytes >= 0 && data.totalSizeBytes <= 1099511627776
+        && data.isDefault is bool
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['name', 'bucketId', 'parentFolderId', 'path', 'createdByUid', 'createdAt'])
+        && data.keys().hasOnly(['name', 'bucketId', 'parentFolderId', 'path', 'createdByUid', 'createdAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80 && data.name.matches('^[a-zA-Z0-9_\\- ]{1,80}$')
+        && isValidId(data.bucketId)
+        && data.parentFolderId is string && data.parentFolderId.size() <= 128 && (data.parentFolderId == '' || isValidId(data.parentFolderId))
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 300
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isAllowedExtensionAndMime(ext, mime) {
+      return (ext == 'pdf' && mime == 'application/pdf')
+        || (ext == 'docx' && mime == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        || (ext == 'xlsx' && mime == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        || (ext == 'jpg' && mime == 'image/jpeg');
+    }
+
+    function isValidAcademicFile(data) {
+      return data.keys().hasAll([
+          'name', 'nameLower', 'bucketId', 'bucketName', 'folderId', 'folderPath',
+          'sizeBytes', 'extension', 'mimeType', 'storagePath', 'downloadUrl', 'storageProvider',
+          'createdByUid', 'uploadedByName', 'uploadedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'nameLower', 'bucketId', 'bucketName', 'folderId', 'folderPath',
+          'sizeBytes', 'extension', 'mimeType', 'storagePath', 'downloadUrl', 'storageProvider',
+          'createdByUid', 'uploadedByName', 'uploadedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 180
+        && data.nameLower is string && data.nameLower.size() >= 1 && data.nameLower.size() <= 180
+        && isValidId(data.bucketId)
+        && isValidBucketName(data.bucketName)
+        && data.folderId is string && data.folderId.size() <= 128 && (data.folderId == '' || isValidId(data.folderId))
+        && data.folderPath is string && data.folderPath.size() >= 1 && data.folderPath.size() <= 300
+        && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 26214400
+        && data.extension is string && data.mimeType is string
+        && isAllowedExtensionAndMime(data.extension, data.mimeType)
+        && data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 400
+        && data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 1000
+        && data.storageProvider in ['firebase-storage', 'inline-sample']
+        && isValidId(data.createdByUid)
+        && data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 100
+        && data.uploadedAt is timestamp;
+    }
+
+    // Uji konektivitas awal aplikasi
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Profil Pengguna (PII diisolasi hanya untuk pemilik UID)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Koleksi Bucket
+    match /buckets/{bucketId} {
+      allow get: if isSignedIn() && isValidId(bucketId);
+      allow list: if isSignedIn() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isSignedIn()
+        && isValidId(bucketId)
+        && isValidBucket(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(bucketId)
+        && isValidBucket(incoming())
+        && incoming().name == existing().name
+        && incoming().isDefault == existing().isDefault
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['itemCount', 'totalSizeBytes', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(bucketId);
+    }
+
+    // Koleksi Folder per Bucket
+    match /folders/{folderId} {
+      allow get: if isSignedIn() && isValidId(folderId);
+      allow list: if isSignedIn() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isSignedIn()
+        && isValidId(folderId)
+        && isValidFolder(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/buckets/$(incoming().bucketId))
+        && (incoming().parentFolderId == '' || exists(/databases/$(database)/documents/folders/$(incoming().parentFolderId)));
+      allow update: if isSignedIn()
+        && isValidId(folderId)
+        && isValidFolder(incoming())
+        && incoming().bucketId == existing().bucketId
+        && incoming().parentFolderId == existing().parentFolderId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'path']);
+      allow delete: if isSignedIn() && isValidId(folderId);
+    }
+
+    // Koleksi Metadata File Akademik
+    match /files/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId);
+      allow list: if isSignedIn() && request.query.limit != null && request.query.limit <= 500;
+      allow create: if isSignedIn()
+        && isValidId(fileId)
+        && isValidAcademicFile(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().uploadedAt == request.time
+        && exists(/databases/$(database)/documents/buckets/$(incoming().bucketId))
+        && (incoming().folderId == '' || exists(/databases/$(database)/documents/folders/$(incoming().folderId)));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(fileId);
+    }
+  }
+}

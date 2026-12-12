@@ -1,0 +1,6 @@
+{
+  "name": "EduBucket Cloud — Simulasi Bucket Storage Akademik",
+  "description": "Aplikasi web simulasi Bucket Storage berbasis cloud untuk institusi pendidikan dengan manajemen bucket, struktur folder, unggah dokumen (PDF, DOCX, XLSX, JPG), pencarian real-time, serta integrasi Firebase Firestore & Storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
